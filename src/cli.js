@@ -5,7 +5,7 @@ import { suggestFixes, renderUnifiedDiff, writePatchFile } from "./codemod.js";
 import { runCommand } from "./command.js";
 import { loadConfig } from "./config.js";
 import { fileExists, readJSON, writeJSON, writeText } from "./files.js";
-import { gitDiffFiles, listTrackedTerraformFiles } from "./git.js";
+import { gitDiffFiles, listTrackedTerraformFiles, materializePathAtRef } from "./git.js";
 import { githubContextFromEnv, upsertPullRequestComment } from "./github.js";
 import { parseHCLRoot } from "./hcl.js";
 import { diffModuleApi } from "./module_api.js";
@@ -18,6 +18,8 @@ import { renderSARIF } from "./sarif.js";
 import { diffProviderSchemas } from "./schema.js";
 import { runTerraformAnalysis } from "./terraform_runner.js";
 import { resolveWorkspaces } from "./workspace.js";
+import fs from "node:fs";
+import os from "node:os";
 
 export const runCLI = async (argv, io) => {
   const [command = "help", ...rest] = argv;
@@ -159,6 +161,23 @@ const analyzeCommand = async (options, io) => {
     });
     impacts.push(...moduleResult.changes);
   } else if (config.analysis?.module_api_diff !== false) {
+    impacts.push(
+      ...autoLocalModuleImpacts({
+        cwd,
+        baseRef,
+        headRef,
+        candidates,
+        workspaces,
+      }),
+    );
+  }
+
+  if (
+    config.analysis?.module_api_diff !== false &&
+    !options.oldModuleRoot &&
+    !options.newModuleRoot &&
+    candidates.filter((candidate) => candidate.kind === "module").length === 0
+  ) {
     limitations.push("module API diff skipped unless --old-module-root and --new-module-root are provided.");
   }
 
@@ -445,6 +464,48 @@ const dedupe = (items) => [...new Set(items.filter(Boolean))];
 const ignoredTagPaths = (workspace) => {
   const keys = workspace.allowed_update_noise?.tag_keys ?? [];
   return keys.flatMap((key) => [`tags.${key}`, `tags_all.${key}`]);
+};
+
+const autoLocalModuleImpacts = ({ cwd, baseRef, headRef, candidates, workspaces }) => {
+  const impacts = [];
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "terraforetell-module-diff-"));
+  const workspacesById = new Map(workspaces.map((workspace) => [workspace.id, workspace]));
+
+  for (const candidate of candidates) {
+    if (candidate.kind !== "module" || !candidate.localPath) continue;
+    const workspace = workspacesById.get(candidate.workspace) ?? workspaces[0];
+    const oldRoot = materializePathAtRef(
+      cwd,
+      baseRef,
+      candidate.localPath,
+      path.join(tempRoot, candidate.id, "base"),
+    );
+    const newRoot = materializePathAtRef(
+      cwd,
+      headRef,
+      candidate.localPath,
+      path.join(tempRoot, candidate.id, "head"),
+    );
+    const result = diffModuleApi({
+      oldRoot,
+      newRoot,
+      consumerRoot: workspace?.absolutePath,
+      source: candidate.source,
+      fromVersion: candidate.fromVersion,
+      toVersion: candidate.toVersion,
+      moduleCall: candidate.moduleCall,
+      workspaceId: workspace?.id,
+      workspaceCriticality: workspace?.criticality,
+    });
+    impacts.push(
+      ...result.changes.map((impact) => ({
+        ...impact,
+        candidate_ids: [candidate.id],
+      })),
+    );
+  }
+
+  return impacts;
 };
 
 const helpText = () => `TerraForetell

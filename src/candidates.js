@@ -1,5 +1,5 @@
 import path from "node:path";
-import { parseHCLText } from "./hcl.js";
+import { parseHCLRoot, parseHCLText } from "./hcl.js";
 import { gitDiffFiles, listTrackedTerraformFiles, readFileAtRef } from "./git.js";
 import { semverJump, versionFromConstraint } from "./semver.js";
 import { workspaceForFile } from "./workspace.js";
@@ -33,6 +33,16 @@ export const detectCandidates = ({ cwd, baseRef, headRef, config, workspaces }) 
     }
   }
 
+  if (changedFiles.length > 0 && config.candidate_detection.local_modules) {
+    addLocalModuleContentCandidates(candidates, {
+      cwd,
+      changedFiles,
+      workspaces,
+      baseRef,
+      headRef,
+    });
+  }
+
   return {
     changedFiles: files,
     candidates: [...candidates.values()].map((candidate, index) => ({
@@ -42,6 +52,42 @@ export const detectCandidates = ({ cwd, baseRef, headRef, config, workspaces }) 
       detectedFrom: dedupeLocations(candidate.detectedFrom),
     })),
   };
+};
+
+const addLocalModuleContentCandidates = (
+  candidates,
+  { cwd, changedFiles, workspaces, baseRef, headRef },
+) => {
+  for (const workspace of workspaces) {
+    const model = safeParseWorkspace(workspace.absolutePath);
+    for (const module of model.modules) {
+      if (!isLocalSource(module.source)) continue;
+      const modulePath = normalizeRelativePath(
+        path.relative(cwd, path.resolve(workspace.absolutePath, module.source)),
+      );
+      const changedModuleFiles = changedFiles.filter(
+        (file) =>
+          isTerraformModuleFile(file) &&
+          (file === modulePath || file.startsWith(`${modulePath}/`)),
+      );
+      if (changedModuleFiles.length === 0) continue;
+
+      upsertCandidate(candidates, `module-local:${workspace.id}:${module.name}`, {
+        kind: "module",
+        name: module.name,
+        source: module.source,
+        moduleCall: module.address,
+        fromVersion: baseRef,
+        toVersion: headRef,
+        semverJump: "unknown",
+        workspace: workspace.id,
+        localPath: modulePath,
+        consumerRoot: workspace.path,
+        detectedFrom: changedModuleFiles.map((file) => ({ file, line: 1 })),
+        affectedWorkspaces: new Set([workspace.id]),
+      });
+    }
+  }
 };
 
 const addProviderLockCandidates = (candidates, oldText, newText, file, workspace) => {
@@ -182,6 +228,21 @@ const isCandidateSource = (file) =>
   file.endsWith(".terraform.lock.hcl") ||
   file.endsWith(".terraform-version") ||
   file.endsWith(".tofu-version");
+
+const isTerraformModuleFile = (file) => file.endsWith(".tf") || file.endsWith(".tf.json");
+
+const isLocalSource = (source) =>
+  source?.startsWith("./") || source?.startsWith("../") || path.isAbsolute(source);
+
+const normalizeRelativePath = (filePath) => filePath.split(path.sep).join("/");
+
+const safeParseWorkspace = (root) => {
+  try {
+    return parseHCLRoot(root);
+  } catch {
+    return { modules: [] };
+  }
+};
 
 const dedupeLocations = (locations) => {
   const seen = new Set();
