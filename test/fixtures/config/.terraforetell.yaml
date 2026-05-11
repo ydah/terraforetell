@@ -1,0 +1,12 @@
+version: 1
+workspaces:
+  - id: prod-network
+    path: envs/prod/network
+    criticality: critical
+    owners:
+      - team-platform
+policy:
+  fail_on:
+    - severity: critical
+    - severity: high
+      workspace_criticality: critical

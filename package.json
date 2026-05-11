@@ -1,0 +1,18 @@
+{
+  "name": "terraforetell",
+  "version": "0.1.0",
+  "description": "Terraform upgrade impact forecaster CLI",
+  "type": "module",
+  "bin": {
+    "terraforetell": "./bin/terraforetell.js",
+    "tf-foretell": "./bin/terraforetell.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check bin/terraforetell.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

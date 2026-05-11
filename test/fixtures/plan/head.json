@@ -1,0 +1,21 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.14.0",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.main",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": ["delete", "create"],
+        "replace_paths": [["engine_version"]],
+        "before": { "engine_version": "15.4", "password": "old" },
+        "after": { "engine_version": "16.1", "password": "new" },
+        "before_sensitive": { "password": true },
+        "after_sensitive": { "password": true },
+        "after_unknown": { "id": true }
+      }
+    }
+  ]
+}

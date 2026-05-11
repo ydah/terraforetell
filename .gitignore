@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build and coverage
+dist/
+build/
+coverage/
+
+# TerraForetell artifacts
+.terraforetell/out/
+.terraforetell/tmp/
+
+# Terraform local/runtime files
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan.binary
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Logs and local OS files
+*.log
+.DS_Store

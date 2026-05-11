@@ -1,0 +1,19 @@
+{
+  "format_version": "1.0",
+  "provider_schemas": {
+    "registry.terraform.io/hashicorp/aws": {
+      "resource_schemas": {
+        "aws_s3_bucket": {
+          "version": 2,
+          "block": {
+            "attributes": {
+              "bucket": { "type": "string", "optional": true },
+              "tags": { "type": ["map", "string"], "optional": true }
+            }
+          }
+        }
+      },
+      "data_source_schemas": {}
+    }
+  }
+}
