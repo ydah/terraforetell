@@ -1,0 +1,15 @@
+version: 1
+provider: registry.terraform.io/hashicorp/aws
+rules:
+  - id: aws-s3-bucket-acl-rename-example
+    resource_type: aws_s3_bucket
+    change_type: attribute_removed
+    match:
+      attribute_exists: acl
+    severity: high
+    confidence: medium
+    message: "Example safe rename rule for aws_s3_bucket.acl migrations"
+    codemod:
+      type: rename_attribute
+      from: acl
+      to: access_control
