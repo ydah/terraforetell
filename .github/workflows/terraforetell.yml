@@ -1,0 +1,55 @@
+name: Terraform Upgrade Impact
+
+on:
+  pull_request:
+    paths:
+      - "**/*.tf"
+      - "**/*.tf.json"
+      - "**/.terraform.lock.hcl"
+      - ".terraform-version"
+      - ".tofu-version"
+      - ".terraforetell.yaml"
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Analyze Terraform upgrade impact
+        run: |
+          node ./bin/terraforetell.js analyze \
+            --base-ref origin/${{ github.base_ref }} \
+            --head-ref HEAD \
+            --config .terraforetell.yaml \
+            --out-dir .terraforetell/out \
+            --format json,markdown,sarif \
+            --plan-mode full
+
+      - name: Comment on pull request
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node ./bin/terraforetell.js github-comment \
+            --report .terraforetell/out/report.json
+
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: .terraforetell/out/report.sarif

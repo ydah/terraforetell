@@ -6,6 +6,7 @@ import { runCommand } from "./command.js";
 import { loadConfig } from "./config.js";
 import { fileExists, readJSON, writeJSON, writeText } from "./files.js";
 import { gitDiffFiles, listTrackedTerraformFiles } from "./git.js";
+import { githubContextFromEnv, upsertPullRequestComment } from "./github.js";
 import { parseHCLRoot } from "./hcl.js";
 import { diffModuleApi } from "./module_api.js";
 import { resolveModulePair } from "./module_source.js";
@@ -26,6 +27,7 @@ export const runCLI = async (argv, io) => {
     if (command === "schema-diff") return schemaDiffCommand(options, io);
     if (command === "module-diff") return moduleDiffCommand(options, io);
     if (command === "render-pr-comment") return renderPRCommentCommand(options, io);
+    if (command === "github-comment") return githubCommentCommand(options, io);
     if (command === "suggest-fixes") return suggestFixesCommand(options, io);
     if (command === "apply-patch") return applyPatchCommand(options, io);
     if (command === "help" || command === "--help" || command === "-h") {
@@ -259,6 +261,30 @@ const renderPRCommentCommand = (options, io) => {
   return 0;
 };
 
+const githubCommentCommand = async (options, io) => {
+  if (!options.report) {
+    throw Object.assign(new Error("github-comment requires --report"), { exitCode: 2 });
+  }
+  const report = readJSON(path.resolve(io.cwd, String(options.report)));
+  const context = githubContextFromEnv(process.env);
+  const result = await upsertPullRequestComment({
+    report,
+    repo: options.repo ?? context.repo,
+    prNumber: options.pr ?? options.prNumber ?? context.prNumber,
+    token: options.token ?? context.token,
+    marker: options.marker,
+    dryRun: Boolean(options.dryRun),
+  });
+
+  if (options.dryRun) {
+    io.stdout.write(result.body);
+    return 0;
+  }
+
+  io.stdout.write(`${JSON.stringify({ action: result.action, id: result.id }, null, 2)}\n`);
+  return 0;
+};
+
 const suggestFixesCommand = (options, io) => {
   if (!options.report) {
     throw Object.assign(new Error("suggest-fixes requires --report"), { exitCode: 2 });
@@ -374,6 +400,7 @@ Usage:
   terraforetell module-diff --old-root DIR --new-root DIR [--consumer-root DIR]
   terraforetell module-diff --source app.terraform.io/acme/vpc/aws --from 2.9.0 --to 3.0.0
   terraforetell render-pr-comment --report report.json
+  terraforetell github-comment --report report.json --repo owner/repo --pr 123
   terraforetell suggest-fixes --report report.json --rulepack rules.yaml [--hcl-root DIR --out patch.diff]
   terraforetell apply-patch patch.diff
 

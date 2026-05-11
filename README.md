@@ -19,6 +19,7 @@ Useful focused commands:
 terraforetell schema-diff --old old.providers.schema.json --new new.providers.schema.json --hcl-root envs/prod/network
 terraforetell module-diff --old-root /tmp/module-v2 --new-root /tmp/module-v3 --consumer-root envs/prod/network --module-call module.vpc
 terraforetell render-pr-comment --report .terraforetell/out/report.json
+terraforetell github-comment --report .terraforetell/out/report.json --repo owner/repo --pr 123
 terraforetell suggest-fixes --report .terraforetell/out/report.json --rulepack rulepacks/aws.yaml --hcl-root .
 ```
 
@@ -33,7 +34,10 @@ terraforetell suggest-fixes --report .terraforetell/out/report.json --rulepack r
 - Provider schema diff with HCL usage locations.
 - Local module API diff for variables, outputs, provider requirements, and Terraform version constraints.
 - JSON, Markdown, and SARIF report rendering.
+- GitHub pull request comment upsert support.
 - Safe rulepack-backed attribute rename suggestions as unified diff output.
+
+See [docs/github-integration.md](docs/github-integration.md) for CI usage.
 
 ## Development
 
