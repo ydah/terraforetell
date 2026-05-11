@@ -8,6 +8,7 @@ import { fileExists, readJSON, writeJSON, writeText } from "./files.js";
 import { gitDiffFiles, listTrackedTerraformFiles } from "./git.js";
 import { parseHCLRoot } from "./hcl.js";
 import { diffModuleApi } from "./module_api.js";
+import { resolveModulePair } from "./module_source.js";
 import { comparePlans, normalizePlan } from "./plan.js";
 import { shouldBlock } from "./policy.js";
 import { createReport, renderMarkdown } from "./report.js";
@@ -190,19 +191,39 @@ const schemaDiffCommand = (options, io) => {
   return report.summary.critical > 0 || report.summary.high > 0 ? 1 : 0;
 };
 
-const moduleDiffCommand = (options, io) => {
+const moduleDiffCommand = async (options, io) => {
   const oldRoot = options.oldRoot ?? options.fromRoot;
   const newRoot = options.newRoot ?? options.toRoot;
-  if (!oldRoot || !newRoot) {
+  let resolvedOldRoot = oldRoot ? path.resolve(io.cwd, String(oldRoot)) : undefined;
+  let resolvedNewRoot = newRoot ? path.resolve(io.cwd, String(newRoot)) : undefined;
+
+  if ((!resolvedOldRoot || !resolvedNewRoot) && (options.source || options.oldSource || options.newSource)) {
+    const pair = await resolveModulePair({
+      source: options.source,
+      oldSource: options.oldSource,
+      newSource: options.newSource,
+      fromVersion: options.from,
+      toVersion: options.to,
+      baseDir: io.cwd,
+      cacheDir: options.cacheDir
+        ? path.resolve(io.cwd, String(options.cacheDir))
+        : path.resolve(io.cwd, ".terraforetell/module-cache"),
+      token: options.token,
+    });
+    resolvedOldRoot = pair.oldResolved.root;
+    resolvedNewRoot = pair.newResolved.root;
+  }
+
+  if (!resolvedOldRoot || !resolvedNewRoot) {
     throw Object.assign(
-      new Error("module-diff requires --old-root and --new-root for the MVP resolver"),
+      new Error("module-diff requires --old-root/--new-root or --source with --from/--to"),
       { exitCode: 2 },
     );
   }
 
   const result = diffModuleApi({
-    oldRoot: path.resolve(io.cwd, String(oldRoot)),
-    newRoot: path.resolve(io.cwd, String(newRoot)),
+    oldRoot: resolvedOldRoot,
+    newRoot: resolvedNewRoot,
     consumerRoot: options.consumerRoot ? path.resolve(io.cwd, String(options.consumerRoot)) : undefined,
     source: options.source,
     fromVersion: options.from,
@@ -351,6 +372,7 @@ Usage:
   terraforetell analyze [--base-ref REF --head-ref REF] [--config FILE] [--out-dir DIR]
   terraforetell schema-diff --old old.providers.schema.json --new new.providers.schema.json [--hcl-root DIR]
   terraforetell module-diff --old-root DIR --new-root DIR [--consumer-root DIR]
+  terraforetell module-diff --source app.terraform.io/acme/vpc/aws --from 2.9.0 --to 3.0.0
   terraforetell render-pr-comment --report report.json
   terraforetell suggest-fixes --report report.json --rulepack rules.yaml [--hcl-root DIR --out patch.diff]
   terraforetell apply-patch patch.diff
