@@ -99,8 +99,15 @@ const analyzeCommand = async (options, io) => {
     const basePlanPath = artifacts.base?.planJsonPath;
     const headPlanPath = artifacts.head?.planJsonPath;
     if (basePlanPath && headPlanPath && fileExists(basePlanPath) && fileExists(headPlanPath)) {
-      const baseline = normalizePlan(readJSON(basePlanPath), { workspaceId: workspace.id });
-      const target = normalizePlan(readJSON(headPlanPath), { workspaceId: workspace.id });
+      const planOptions = {
+        workspaceId: workspace.id,
+        sensitivePatterns:
+          config.redaction?.enabled === false
+            ? []
+            : config.redaction?.additional_sensitive_patterns ?? [],
+      };
+      const baseline = normalizePlan(readJSON(basePlanPath), planOptions);
+      const target = normalizePlan(readJSON(headPlanPath), planOptions);
       impacts.push(
         ...comparePlans(baseline, target, {
           workspaceId: workspace.id,

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 
-export const redactSensitive = (value, sensitiveShape, unknownShape) =>
-  redactWalk(value, sensitiveShape, unknownShape);
+export const redactSensitive = (value, sensitiveShape, unknownShape, sensitivePatterns = []) =>
+  redactWalk(value, sensitiveShape, unknownShape, compilePatterns(sensitivePatterns));
 
 export const sensitivePaths = (shape) => collectTruePaths(shape);
 
@@ -27,21 +27,22 @@ export const changedPaths = (before, after, options = {}) => {
   return [...new Set(results.map((path) => path[0] ?? "<root>"))].sort();
 };
 
-const redactWalk = (value, sensitiveShape, unknownShape) => {
+const redactWalk = (value, sensitiveShape, unknownShape, sensitivePatterns, key = "") => {
+  if (matchesSensitivePattern(key, sensitivePatterns)) return "<sensitive>";
   if (sensitiveShape === true) return "<sensitive>";
   if (unknownShape === true) return "<unknown>";
   if (value === null || typeof value !== "object") return value;
 
   if (Array.isArray(value)) {
     return value.map((item, index) =>
-      redactWalk(item, sensitiveShape?.[index], unknownShape?.[index]),
+      redactWalk(item, sensitiveShape?.[index], unknownShape?.[index], sensitivePatterns, String(index)),
     );
   }
 
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => [
       key,
-      redactWalk(child, sensitiveShape?.[key], unknownShape?.[key]),
+      redactWalk(child, sensitiveShape?.[key], unknownShape?.[key], sensitivePatterns, key),
     ]),
   );
 };
@@ -75,3 +76,13 @@ const diffWalk = (before, after, path, results, ignored) => {
     diffWalk(before[key], after[key], [...path, key], results, ignored);
   }
 };
+
+const compilePatterns = (patterns) =>
+  patterns.map((pattern) => {
+    const source = String(pattern);
+    if (source.startsWith("(?i)")) return new RegExp(source.slice(4), "i");
+    return new RegExp(source);
+  });
+
+const matchesSensitivePattern = (key, patterns) =>
+  key && patterns.some((pattern) => pattern.test(key));

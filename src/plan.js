@@ -14,11 +14,13 @@ export const normalizePlan = (plan, options = {}) => {
       change.before,
       change.before_sensitive,
       undefined,
+      options.sensitivePatterns ?? [],
     );
     const after = redactSensitive(
       change.after,
       change.after_sensitive,
       change.after_unknown,
+      options.sensitivePatterns ?? [],
     );
 
     return {
