@@ -10,7 +10,7 @@ import { githubContextFromEnv, upsertPullRequestComment } from "./github.js";
 import { parseHCLRoot } from "./hcl.js";
 import { diffModuleApi } from "./module_api.js";
 import { resolveModulePair } from "./module_source.js";
-import { comparePlans, normalizePlan } from "./plan.js";
+import { comparePlans, normalizePlan, unknownPlanImpacts } from "./plan.js";
 import { shouldBlock } from "./policy.js";
 import { collectReleaseNotes, fetchProviderReleaseNotes } from "./release_notes.js";
 import { createReport, renderMarkdown } from "./report.js";
@@ -101,6 +101,7 @@ const analyzeCommand = async (options, io) => {
     if (basePlanPath && headPlanPath && fileExists(basePlanPath) && fileExists(headPlanPath)) {
       const planOptions = {
         workspaceId: workspace.id,
+        ignorePaths: ignoredTagPaths(workspace),
         sensitivePatterns:
           config.redaction?.enabled === false
             ? []
@@ -113,6 +114,14 @@ const analyzeCommand = async (options, io) => {
           workspaceId: workspace.id,
           workspaceCriticality: workspace.criticality,
           candidateIds,
+        }),
+      );
+      impacts.push(
+        ...unknownPlanImpacts(target, {
+          workspaceId: workspace.id,
+          workspaceCriticality: workspace.criticality,
+          candidateIds,
+          maxUnknownImpacts: config.policy?.max_unknown_impacts ?? 5,
         }),
       );
     } else if (planMode !== "hcl-only") {
@@ -432,6 +441,11 @@ const safeParseHCLRoot = (root, limitations) => {
 };
 
 const dedupe = (items) => [...new Set(items.filter(Boolean))];
+
+const ignoredTagPaths = (workspace) => {
+  const keys = workspace.allowed_update_noise?.tag_keys ?? [];
+  return keys.flatMap((key) => [`tags.${key}`, `tags_all.${key}`]);
+};
 
 const helpText = () => `TerraForetell
 

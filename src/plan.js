@@ -23,6 +23,7 @@ export const normalizePlan = (plan, options = {}) => {
       options.sensitivePatterns ?? [],
     );
 
+    const resourceUnknownPaths = unknownPaths(change.after_unknown);
     return {
       address: resourceChange.address,
       previous_address: resourceChange.previous_address ?? null,
@@ -42,7 +43,8 @@ export const normalizePlan = (plan, options = {}) => {
         ...sensitivePaths(change.before_sensitive),
         ...sensitivePaths(change.after_sensitive),
       ],
-      unknown_paths: unknownPaths(change.after_unknown),
+      unknown_paths: resourceUnknownPaths,
+      unknown_path_count: resourceUnknownPaths.length,
     };
   });
 
@@ -54,6 +56,11 @@ export const normalizePlan = (plan, options = {}) => {
     complete: plan.complete ?? null,
     errored: Boolean(plan.errored),
     resources,
+    unknown_resources: resources.filter((resource) => resource.unknown_path_count > 0).length,
+    unknown_path_count: resources.reduce(
+      (total, resource) => total + resource.unknown_path_count,
+      0,
+    ),
     outputs: plan.output_changes ?? {},
     diagnostics: plan.diagnostics ?? [],
   };
@@ -89,6 +96,7 @@ export const comparePlans = (baselinePlan, targetPlan, context = {}) => {
   for (const target of targetPlan.resources ?? []) {
     const targetKind = actionKind(target.actions);
     if (targetKind === "no-op") continue;
+    if (targetKind === "update" && (target.changed_attributes ?? []).length === 0) continue;
 
     const baseline = baselineByAddress.get(target.address);
     const baselineKind = actionKind(baseline?.actions ?? ["no-op"]);
@@ -131,6 +139,41 @@ export const comparePlans = (baselinePlan, targetPlan, context = {}) => {
   }
 
   return impacts;
+};
+
+export const unknownPlanImpacts = (targetPlan, context = {}) => {
+  const maxUnknownImpacts = context.maxUnknownImpacts ?? 5;
+  if (!targetPlan || targetPlan.unknown_resources <= maxUnknownImpacts) return [];
+
+  const severity = context.workspaceCriticality === "critical" ? "high" : "medium";
+  return [
+    {
+      workspace_id: context.workspaceId,
+      candidate_ids: context.candidateIds ?? [],
+      kind: "plan_unknowns",
+      severity,
+      confidence: "low",
+      affected_resources: targetPlan.unknown_resources,
+      unknown_path_count: targetPlan.unknown_path_count,
+      risk_score: calculateRiskScore({
+        severity,
+        confidence: "low",
+        workspaceCriticality: context.workspaceCriticality,
+        affectedResources: targetPlan.unknown_resources,
+      }),
+      message: `${targetPlan.unknown_resources} resources contain unknown target values, above policy threshold ${maxUnknownImpacts}.`,
+      evidence: [
+        {
+          type: "terraform_plan_json",
+          path: "resource_changes[*].change.after_unknown",
+        },
+      ],
+      recommended_actions: [
+        "unknown values が provider upgrade による計算値変更か確認する",
+        "critical workspace では plan の manual review を行う",
+      ],
+    },
+  ];
 };
 
 export const actionKind = (actions) => {
