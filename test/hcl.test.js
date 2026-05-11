@@ -40,3 +40,15 @@ test("parses fixture root", () => {
   assert.equal(model.resources[0].type, "aws_s3_bucket");
   assert(model.resources[0].attributes.includes("acl"));
 });
+
+test("parses Terraform JSON variables outputs and provider requirements", () => {
+  const model = parseHCLText("");
+  assert.equal(Object.keys(model.variables).length, 0);
+
+  const parsed = parseHCLRoot("test/fixtures/tfjson");
+  assert.equal(parsed.variables.cidr_block.required, false);
+  assert.equal(parsed.variables.az_count.required, true);
+  assert.equal(parsed.outputs.subnet_ids.sensitive, true);
+  assert.equal(parsed.requiredProviders.aws.source, "registry.terraform.io/hashicorp/aws");
+  assert.equal(parsed.requiredVersion, ">= 1.6.0");
+});

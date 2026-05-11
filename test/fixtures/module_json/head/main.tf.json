@@ -1,0 +1,10 @@
+{
+  "variable": {
+    "cidr_block": {
+      "type": "string"
+    },
+    "az_count": {
+      "type": "number"
+    }
+  }
+}

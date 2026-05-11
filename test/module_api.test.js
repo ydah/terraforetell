@@ -23,3 +23,19 @@ test("reports required variable added and referenced output removed", () => {
   assert.equal(outputRemoved.consumer_references[0].reference, "module.vpc.subnet_ids");
   assert.equal(result.semver.verdict, "SEMVER_VIOLATION");
 });
+
+test("diffs module API from Terraform JSON files", () => {
+  const result = diffModuleApi({
+    oldRoot: "test/fixtures/module_json/base",
+    newRoot: "test/fixtures/module_json/head",
+    source: "local-json-module",
+    fromVersion: "1.0.0",
+    toVersion: "1.1.0",
+    workspaceId: "prod",
+    workspaceCriticality: "critical",
+  });
+
+  assert(result.changes.some((change) => change.change_type === "default_removed"));
+  assert(result.changes.some((change) => change.change_type === "added_required"));
+  assert(result.changes.some((change) => change.object_kind === "output" && change.change_type === "removed"));
+});

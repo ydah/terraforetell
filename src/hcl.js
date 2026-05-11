@@ -336,7 +336,77 @@ const parseTerraformJSONFile = (filePath, relativeFile) => {
     });
   }
 
+  for (const [name, attributes] of Object.entries(json.variable ?? {})) {
+    model.variables[name] = {
+      name,
+      file: relativeFile,
+      line: 1,
+      type: jsonExpressionSource(attributes.type),
+      hasDefault: Object.hasOwn(attributes, "default"),
+      defaultSource: jsonExpressionSource(attributes.default),
+      required: !Object.hasOwn(attributes, "default"),
+      nullable: attributes.nullable ?? true,
+      sensitive: attributes.sensitive ?? false,
+      deprecated: attributes.deprecated,
+      validations: normalizeJSONValidations(attributes.validation),
+      json: true,
+    };
+  }
+
+  for (const [name, attributes] of Object.entries(json.output ?? {})) {
+    model.outputs[name] = {
+      name,
+      file: relativeFile,
+      line: 1,
+      valueSource: jsonExpressionSource(attributes.value),
+      sensitive: attributes.sensitive ?? false,
+      references: extractReferences(JSON.stringify(attributes.value ?? attributes ?? {})),
+      json: true,
+    };
+  }
+
+  const terraform = json.terraform ?? {};
+  if (terraform.required_version) {
+    model.requiredVersion = String(terraform.required_version);
+  }
+  Object.assign(
+    model.requiredProviders,
+    parseJSONRequiredProviders(terraform.required_providers ?? {}, relativeFile),
+  );
+
   return model;
+};
+
+const parseJSONRequiredProviders = (requiredProviders, file) =>
+  Object.fromEntries(
+    Object.entries(requiredProviders).map(([name, value]) => {
+      const source = typeof value === "string" ? name : value.source ?? name;
+      const versionConstraint = typeof value === "string" ? value : value.version;
+      return [
+        name,
+        {
+          name,
+          source: normalizeProviderSource(source),
+          versionConstraint,
+          file,
+          line: 1,
+          json: true,
+        },
+      ];
+    }),
+  );
+
+const normalizeJSONValidations = (validation) => {
+  const validations = Array.isArray(validation) ? validation : validation ? [validation] : [];
+  return validations.map((item) => ({
+    condition_source: jsonExpressionSource(item.condition),
+    error_message: item.error_message,
+  }));
+};
+
+const jsonExpressionSource = (value) => {
+  if (value === undefined) return undefined;
+  return typeof value === "string" ? value : JSON.stringify(value);
 };
 
 const emptyHCLModel = () => ({
