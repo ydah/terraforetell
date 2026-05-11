@@ -5,13 +5,13 @@ TerraForetell can render or upsert a pull request comment from a generated JSON 
 Render locally:
 
 ```bash
-node ./bin/terraforetell.js render-pr-comment --report .terraforetell/out/report.json
+terraforetell render-pr-comment --report .terraforetell/out/report.json
 ```
 
 Upsert a PR comment:
 
 ```bash
-GITHUB_TOKEN=... node ./bin/terraforetell.js github-comment \
+GITHUB_TOKEN=... terraforetell github-comment \
   --report .terraforetell/out/report.json \
   --repo owner/repo \
   --pr 123
@@ -22,7 +22,7 @@ In GitHub Actions, `--repo`, `--pr`, and `--token` are inferred from `GITHUB_REP
 Use `--dry-run` to print the body without calling GitHub:
 
 ```bash
-node ./bin/terraforetell.js github-comment \
+terraforetell github-comment \
   --report .terraforetell/out/report.json \
   --dry-run
 ```

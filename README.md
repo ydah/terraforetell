@@ -1,14 +1,28 @@
 # TerraForetell
 
-TerraForetell is a CLI for forecasting Terraform provider and module upgrade impact. This repository currently contains a dependency-free Node.js MVP that follows the design in `terraforetell_spec.md`.
+TerraForetell is a Go CLI for forecasting Terraform provider and module upgrade impact. It uses HashiCorp's official HCL parser and Terraform JSON libraries for Terraform-aware analysis.
+
+## Install From Source
+
+```bash
+go install github.com/ydah/terraforetell/cmd/terraforetell@latest
+```
+
+For local development:
+
+```bash
+make build
+./dist/terraforetell help
+```
 
 ## Commands
 
 ```bash
 terraforetell analyze \
-  --base-ref origin/main \
-  --head-ref HEAD \
-  --config .terraforetell.yaml \
+  --base-plan-json old.tfplan.json \
+  --head-plan-json new.tfplan.json \
+  --old-schema-json old.providers.schema.json \
+  --new-schema-json new.providers.schema.json \
   --out-dir .terraforetell/out \
   --format json,markdown,sarif
 ```
@@ -24,20 +38,18 @@ terraforetell release-notes --provider registry.terraform.io/hashicorp/aws --fro
 terraforetell suggest-fixes --report .terraforetell/out/report.json --rulepack rulepacks/aws.yaml --hcl-root .
 ```
 
-`analyze` defaults to `--plan-mode hcl-only` so it will not contact Terraform backends by accident. Use `--plan-mode full` to run `terraform init`, `terraform providers schema -json`, `terraform plan`, and `terraform show -json` in temporary git worktrees.
+The Go CLI supports candidate detection from Git diffs, artifact-based plan/schema analysis, local and remote module API diffing, SARIF output, GitHub PR comments, provider release notes, and codemod patch suggestions. The older Node implementation remains in `src/` as a reference while packaging and release automation move fully to Go.
 
-## Implemented MVP
+## Implemented
 
-- Provider/module/core upgrade candidate detection from Terraform files and lockfiles.
-- Workspace resolution from `.terraforetell.yaml` or Terraform root directories.
-- Terraform plan JSON normalization with sensitive and unknown value redaction.
+- Candidate detection for provider lockfiles, provider requirements, module source changes, local module content changes, and Terraform/OpenTofu version files.
+- Plan JSON normalization with sensitive and unknown value redaction.
 - Baseline vs target plan impact detection for create/update/delete/replace/read.
 - Provider schema diff with HCL usage locations.
-- Local module API diff for variables, outputs, provider requirements, and Terraform version constraints.
+- Module API diff for variables, outputs, provider requirements, and Terraform version constraints.
+- Local, Git, and Terraform Registry module source resolution.
 - JSON, Markdown, and SARIF report rendering.
-- GitHub pull request comment upsert support.
-- Provider release note lookup via GitHub Releases.
-- Safe rulepack-backed attribute rename suggestions as unified diff output.
+- GitHub PR comment upsert, provider release note lookup, and rulepack-based patch suggestions.
 
 See [docs/github-integration.md](docs/github-integration.md) for CI usage.
 
@@ -46,4 +58,7 @@ See [docs/github-integration.md](docs/github-integration.md) for CI usage.
 ```bash
 npm test
 npm run check
+go test ./...
+make build
+make test
 ```

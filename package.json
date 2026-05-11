@@ -9,7 +9,9 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check bin/terraforetell.js"
+    "check": "node --check bin/terraforetell.js",
+    "test:go": "go test ./...",
+    "build:go": "go build -o dist/terraforetell ./cmd/terraforetell"
   },
   "engines": {
     "node": ">=20"
