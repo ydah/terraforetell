@@ -92,7 +92,7 @@ func ParseRoot(root string) (Model, error) {
 			return err
 		}
 		if entry.IsDir() {
-			if entry.Name() == ".git" || entry.Name() == ".terraform" || entry.Name() == "node_modules" {
+			if entry.Name() == ".git" || entry.Name() == ".terraform" {
 				return filepath.SkipDir
 			}
 			return nil

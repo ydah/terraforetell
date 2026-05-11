@@ -1,12 +1,14 @@
-.PHONY: build test test-go test-node
+.PHONY: build test check clean
 
 build:
 	go build -o dist/terraforetell ./cmd/terraforetell
 
-test: test-go test-node
-
-test-go:
+test:
 	go test ./...
 
-test-node:
-	npm test
+check:
+	go vet ./...
+	go test ./...
+
+clean:
+	rm -rf dist

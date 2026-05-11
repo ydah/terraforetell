@@ -53,6 +53,9 @@ type Workspace struct {
 	Owners             []string           `json:"owners" yaml:"owners"`
 	Inferred           bool               `json:"inferred" yaml:"-"`
 	AbsolutePath       string             `json:"-" yaml:"-"`
+	BackendConfig      []string           `json:"-" yaml:"backend_config"`
+	VarFiles           []string           `json:"-" yaml:"var_files"`
+	Env                map[string]string  `json:"-" yaml:"env"`
 	AllowedUpdateNoise AllowedUpdateNoise `json:"-" yaml:"allowed_update_noise"`
 }
 

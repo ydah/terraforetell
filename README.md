@@ -38,7 +38,7 @@ terraforetell release-notes --provider registry.terraform.io/hashicorp/aws --fro
 terraforetell suggest-fixes --report .terraforetell/out/report.json --rulepack rulepacks/aws.yaml --hcl-root .
 ```
 
-The Go CLI supports candidate detection from Git diffs, artifact-based plan/schema analysis, local and remote module API diffing, SARIF output, GitHub PR comments, provider release notes, and codemod patch suggestions. The older Node implementation remains in `src/` as a reference while packaging and release automation move fully to Go.
+The Go CLI supports candidate detection from Git diffs, artifact-based and Terraform-runner plan/schema analysis, local and remote module API diffing, SARIF output, GitHub PR comments, provider release notes, and codemod patch suggestions.
 
 ## Implemented
 
@@ -56,9 +56,8 @@ See [docs/github-integration.md](docs/github-integration.md) for CI usage.
 ## Development
 
 ```bash
-npm test
-npm run check
 go test ./...
 make build
 make test
+make check
 ```

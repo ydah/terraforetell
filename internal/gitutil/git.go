@@ -164,7 +164,7 @@ func listFiles(root string) ([]string, error) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", ".terraform", "node_modules":
+			case ".git", ".terraform":
 				return filepath.SkipDir
 			}
 			return nil

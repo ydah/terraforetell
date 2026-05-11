@@ -24,6 +24,7 @@ import (
 	"github.com/ydah/terraforetell/internal/report"
 	"github.com/ydah/terraforetell/internal/sarif"
 	"github.com/ydah/terraforetell/internal/schemadiff"
+	"github.com/ydah/terraforetell/internal/terraformrunner"
 	"github.com/ydah/terraforetell/internal/workspace"
 )
 
@@ -116,12 +117,26 @@ func analyze(args []string) error {
 	if *maxUnknown >= 0 {
 		unknownLimit = *maxUnknown
 	}
+	outPath := resolvePath(cwd, *outDir)
 
 	var impacts []domain.Impact
 	var limitations []string
+	runnerArtifacts := map[string]terraformrunner.WorkspaceArtifacts{}
+	if *planMode == "full" {
+		runner := terraformrunner.Run(terraformrunner.Options{
+			CWD:        cwd,
+			Config:     cfg,
+			BaseRef:    *baseRef,
+			HeadRef:    *headRef,
+			Workspaces: workspaces,
+			OutDir:     outPath,
+		})
+		runnerArtifacts = runner.Artifacts
+		limitations = append(limitations, runner.Diagnostics...)
+	}
 	for _, ws := range workspaces {
 		model := safeParseHCLRoot(ws.AbsolutePath, &limitations)
-		artifacts := artifactPaths(*artifactDir, ws, *basePlan, *headPlan, *oldSchema, *newSchema)
+		artifacts := artifactPaths(cwd, *artifactDir, ws, runnerArtifacts[ws.ID], *basePlan, *headPlan, *oldSchema, *newSchema)
 		if artifacts.BasePlan != "" && artifacts.HeadPlan != "" && fileExists(artifacts.BasePlan) && fileExists(artifacts.HeadPlan) {
 			base, err := plandiff.NormalizeFile(artifacts.BasePlan, plandiff.NormalizeOptions{
 				WorkspaceID:       ws.ID,
@@ -187,7 +202,6 @@ func analyze(args []string) error {
 	}
 
 	created := report.NewFull(*baseRef, *headRef, candidateResult.Candidates, workspaces, impacts, releaseNotes, dedupe(limitations))
-	outPath := resolvePath(cwd, *outDir)
 	if err := os.MkdirAll(outPath, 0o755); err != nil {
 		return err
 	}
@@ -494,18 +508,31 @@ type artifactSet struct {
 	NewSchema string
 }
 
-func artifactPaths(artifactDir string, ws domain.Workspace, basePlan, headPlan, oldSchema, newSchema string) artifactSet {
+func artifactPaths(cwd, artifactDir string, ws domain.Workspace, runner terraformrunner.WorkspaceArtifacts, basePlan, headPlan, oldSchema, newSchema string) artifactSet {
 	result := artifactSet{
-		BasePlan:  absOrEmpty(basePlan),
-		HeadPlan:  absOrEmpty(headPlan),
-		OldSchema: absOrEmpty(oldSchema),
-		NewSchema: absOrEmpty(newSchema),
+		BasePlan:  runner.Base.PlanJSONPath,
+		HeadPlan:  runner.Head.PlanJSONPath,
+		OldSchema: runner.Base.SchemaJSONPath,
+		NewSchema: runner.Head.SchemaJSONPath,
 	}
 	if artifactDir != "" {
-		result.BasePlan = filepath.Join(artifactDir, "base", ws.ID, "tfplan.json")
-		result.HeadPlan = filepath.Join(artifactDir, "head", ws.ID, "tfplan.json")
-		result.OldSchema = filepath.Join(artifactDir, "base", ws.ID, "providers.schema.json")
-		result.NewSchema = filepath.Join(artifactDir, "head", ws.ID, "providers.schema.json")
+		artifactRoot := resolvePath(cwd, artifactDir)
+		result.BasePlan = filepath.Join(artifactRoot, "base", ws.ID, "tfplan.json")
+		result.HeadPlan = filepath.Join(artifactRoot, "head", ws.ID, "tfplan.json")
+		result.OldSchema = filepath.Join(artifactRoot, "base", ws.ID, "providers.schema.json")
+		result.NewSchema = filepath.Join(artifactRoot, "head", ws.ID, "providers.schema.json")
+	}
+	if basePlan != "" {
+		result.BasePlan = absOrEmpty(basePlan)
+	}
+	if headPlan != "" {
+		result.HeadPlan = absOrEmpty(headPlan)
+	}
+	if oldSchema != "" {
+		result.OldSchema = absOrEmpty(oldSchema)
+	}
+	if newSchema != "" {
+		result.NewSchema = absOrEmpty(newSchema)
 	}
 	return result
 }
@@ -744,7 +771,7 @@ Usage:
   terraforetell apply-patch patch.diff
 
 Analyze options:
-  --plan-mode hcl-only|schema-only|full   Default: hcl-only. Go CLI consumes existing artifacts.
+  --plan-mode hcl-only|schema-only|full   Default: hcl-only. full runs Terraform in git worktrees.
   --base-plan-json FILE --head-plan-json FILE
   --old-schema-json FILE --new-schema-json FILE
   --artifact-dir DIR                     Looks for base/<workspace>/tfplan.json and providers.schema.json.

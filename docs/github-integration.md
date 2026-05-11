@@ -26,3 +26,11 @@ terraforetell github-comment \
   --report .terraforetell/out/report.json \
   --dry-run
 ```
+
+For repository-local workflows before a release binary is installed, build the CLI first:
+
+```bash
+mkdir -p .terraforetell/bin
+go build -o .terraforetell/bin/terraforetell ./cmd/terraforetell
+.terraforetell/bin/terraforetell analyze --base-ref origin/main --head-ref HEAD --plan-mode full
+```

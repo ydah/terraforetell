@@ -1,12 +1,13 @@
-# Dependencies
-node_modules/
-
 # Build and coverage
 dist/
 build/
 coverage/
+*.coverprofile
+coverage.out
 
 # TerraForetell artifacts
+.terraforetell/bin/
+.terraforetell/module-cache/
 .terraforetell/out/
 .terraforetell/tmp/
 

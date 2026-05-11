@@ -12,6 +12,7 @@ import (
 
 type Config struct {
 	Version            int                `json:"version" yaml:"version"`
+	Terraform          Terraform          `json:"terraform" yaml:"terraform"`
 	Workspaces         []domain.Workspace `json:"workspaces" yaml:"workspaces"`
 	IgnorePaths        []string           `json:"ignore_paths" yaml:"ignore_paths"`
 	CandidateDetection CandidateDetection `json:"candidate_detection" yaml:"candidate_detection"`
@@ -23,6 +24,17 @@ type Config struct {
 	CWD                string             `json:"-" yaml:"-"`
 }
 
+type Terraform struct {
+	Binary         string        `json:"binary" yaml:"binary"`
+	PluginCacheDir string        `json:"plugin_cache_dir" yaml:"plugin_cache_dir"`
+	DefaultArgs    TerraformArgs `json:"default_args" yaml:"default_args"`
+}
+
+type TerraformArgs struct {
+	Init []string `json:"init" yaml:"init"`
+	Plan []string `json:"plan" yaml:"plan"`
+}
+
 type CandidateDetection struct {
 	Providers    bool `json:"providers" yaml:"providers"`
 	Modules      bool `json:"modules" yaml:"modules"`
@@ -31,6 +43,7 @@ type CandidateDetection struct {
 }
 
 type Analysis struct {
+	Refresh             bool `json:"refresh" yaml:"refresh"`
 	SchemaDiff          bool `json:"schema_diff" yaml:"schema_diff"`
 	ModuleAPIDiff       bool `json:"module_api_diff" yaml:"module_api_diff"`
 	IncludeReleaseNotes bool `json:"include_release_notes" yaml:"include_release_notes"`
@@ -62,6 +75,13 @@ type SARIFReport struct {
 func Default() Config {
 	return Config{
 		Version: 1,
+		Terraform: Terraform{
+			Binary: "terraform",
+			DefaultArgs: TerraformArgs{
+				Init: []string{"-input=false"},
+				Plan: []string{"-input=false", "-lock-timeout=60s"},
+			},
+		},
 		IgnorePaths: []string{
 			"**/.terraform/**",
 			".terraform/**",
@@ -77,6 +97,7 @@ func Default() Config {
 			LocalModules: true,
 		},
 		Analysis: Analysis{
+			Refresh:       true,
 			SchemaDiff:    true,
 			ModuleAPIDiff: true,
 		},
@@ -139,7 +160,25 @@ func Normalize(cfg Config, cwd string) Config {
 		if workspace.Owners == nil {
 			workspace.Owners = []string{}
 		}
+		if workspace.BackendConfig == nil {
+			workspace.BackendConfig = []string{}
+		}
+		if workspace.VarFiles == nil {
+			workspace.VarFiles = []string{}
+		}
+		if workspace.Env == nil {
+			workspace.Env = map[string]string{}
+		}
 		workspace.AbsolutePath = filepath.Join(cwd, workspace.Path)
+	}
+	if cfg.Terraform.Binary == "" {
+		cfg.Terraform.Binary = "terraform"
+	}
+	if cfg.Terraform.DefaultArgs.Init == nil {
+		cfg.Terraform.DefaultArgs.Init = []string{"-input=false"}
+	}
+	if cfg.Terraform.DefaultArgs.Plan == nil {
+		cfg.Terraform.DefaultArgs.Plan = []string{"-input=false", "-lock-timeout=60s"}
 	}
 	return cfg
 }

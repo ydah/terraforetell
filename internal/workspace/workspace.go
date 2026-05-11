@@ -65,24 +65,30 @@ func Resolve(cwd string, cfg config.Config, changedFiles []string, selected []st
 			continue
 		}
 		resolved = append(resolved, domain.Workspace{
-			ID:           id,
-			Path:         directory,
-			AbsolutePath: absolute,
-			Criticality:  "medium",
-			Owners:       []string{},
-			Inferred:     true,
+			ID:            id,
+			Path:          directory,
+			AbsolutePath:  absolute,
+			Criticality:   "medium",
+			Owners:        []string{},
+			BackendConfig: []string{},
+			VarFiles:      []string{},
+			Env:           map[string]string{},
+			Inferred:      true,
 		})
 	}
 	if len(resolved) > 0 {
 		return resolved
 	}
 	return []domain.Workspace{{
-		ID:           "root",
-		Path:         ".",
-		AbsolutePath: cwd,
-		Criticality:  "medium",
-		Owners:       []string{},
-		Inferred:     true,
+		ID:            "root",
+		Path:          ".",
+		AbsolutePath:  cwd,
+		Criticality:   "medium",
+		Owners:        []string{},
+		BackendConfig: []string{},
+		VarFiles:      []string{},
+		Env:           map[string]string{},
+		Inferred:      true,
 	}}
 }
 
@@ -113,7 +119,7 @@ func terraformFiles(cwd string, ignored []string) []string {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", ".terraform", "node_modules":
+			case ".git", ".terraform":
 				return filepath.SkipDir
 			}
 			return nil

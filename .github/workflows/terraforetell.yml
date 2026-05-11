@@ -22,17 +22,23 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: "24"
+          go-version-file: go.mod
+          cache: true
 
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_wrapper: false
 
+      - name: Build TerraForetell
+        run: |
+          mkdir -p .terraforetell/bin
+          go build -o .terraforetell/bin/terraforetell ./cmd/terraforetell
+
       - name: Analyze Terraform upgrade impact
         run: |
-          node ./bin/terraforetell.js analyze \
+          .terraforetell/bin/terraforetell analyze \
             --base-ref origin/${{ github.base_ref }} \
             --head-ref HEAD \
             --config .terraforetell.yaml \
@@ -45,7 +51,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node ./bin/terraforetell.js github-comment \
+          .terraforetell/bin/terraforetell github-comment \
             --report .terraforetell/out/report.json
 
       - name: Upload SARIF
