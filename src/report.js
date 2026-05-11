@@ -7,6 +7,7 @@ export const createReport = ({
   workspaces = [],
   impacts = [],
   suggestedPatches = [],
+  releaseNotes = [],
   limitations = [],
 }) => {
   const normalizedImpacts = impacts.map((impact, index) => ({
@@ -30,6 +31,7 @@ export const createReport = ({
     })),
     impacts: normalizedImpacts,
     suggested_patches: suggestedPatches,
+    release_notes: releaseNotes,
     limitations,
   };
 };
@@ -100,6 +102,20 @@ export const renderMarkdown = (report, options = {}) => {
       lines.push(`- ${limitation}`);
     }
     lines.push("");
+  }
+
+  if ((report.release_notes ?? []).some((item) => item.releases?.length > 0)) {
+    lines.push("### Release Notes");
+    lines.push("");
+    for (const item of report.release_notes) {
+      if (!item.releases?.length) continue;
+      lines.push(`#### ${item.provider}`);
+      lines.push("");
+      for (const release of item.releases) {
+        lines.push(`- ${release.name}${release.url ? ` (${release.url})` : ""}`);
+      }
+      lines.push("");
+    }
   }
 
   const actions = recommendedActions(report.impacts);

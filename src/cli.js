@@ -12,6 +12,7 @@ import { diffModuleApi } from "./module_api.js";
 import { resolveModulePair } from "./module_source.js";
 import { comparePlans, normalizePlan } from "./plan.js";
 import { shouldBlock } from "./policy.js";
+import { collectReleaseNotes, fetchProviderReleaseNotes } from "./release_notes.js";
 import { createReport, renderMarkdown } from "./report.js";
 import { renderSARIF } from "./sarif.js";
 import { diffProviderSchemas } from "./schema.js";
@@ -23,11 +24,12 @@ export const runCLI = async (argv, io) => {
   const options = parseArgs(rest);
 
   try {
-    if (command === "analyze") return analyzeCommand(options, io);
+    if (command === "analyze") return await analyzeCommand(options, io);
     if (command === "schema-diff") return schemaDiffCommand(options, io);
-    if (command === "module-diff") return moduleDiffCommand(options, io);
+    if (command === "module-diff") return await moduleDiffCommand(options, io);
     if (command === "render-pr-comment") return renderPRCommentCommand(options, io);
-    if (command === "github-comment") return githubCommentCommand(options, io);
+    if (command === "github-comment") return await githubCommentCommand(options, io);
+    if (command === "release-notes") return await releaseNotesCommand(options, io);
     if (command === "suggest-fixes") return suggestFixesCommand(options, io);
     if (command === "apply-patch") return applyPatchCommand(options, io);
     if (command === "help" || command === "--help" || command === "-h") {
@@ -43,7 +45,7 @@ export const runCLI = async (argv, io) => {
   }
 };
 
-const analyzeCommand = (options, io) => {
+const analyzeCommand = async (options, io) => {
   const cwd = io.cwd;
   const config = loadConfig(cwd, options.config);
   const baseRef = options.baseRef ?? "WORKTREE";
@@ -144,12 +146,23 @@ const analyzeCommand = (options, io) => {
     limitations.push("module API diff skipped unless --old-module-root and --new-module-root are provided.");
   }
 
+  const releaseNotes = [];
+  if (options.includeReleaseNotes || config.analysis?.include_release_notes === true) {
+    const notes = await collectReleaseNotes({
+      candidates,
+      token: options.githubToken ?? process.env.GITHUB_TOKEN,
+    });
+    releaseNotes.push(...notes.releaseNotes);
+    limitations.push(...notes.limitations);
+  }
+
   const report = createReport({
     baseRef,
     headRef,
     candidates,
     workspaces,
     impacts,
+    releaseNotes,
     limitations: dedupe(limitations),
   });
 
@@ -285,6 +298,27 @@ const githubCommentCommand = async (options, io) => {
   return 0;
 };
 
+const releaseNotesCommand = async (options, io) => {
+  if (!options.provider && !options.source) {
+    throw Object.assign(new Error("release-notes requires --provider or --source"), { exitCode: 2 });
+  }
+  const notes = await fetchProviderReleaseNotes({
+    source: options.provider ?? options.source,
+    repo: options.repo,
+    fromVersion: options.from,
+    toVersion: options.to,
+    token: options.token ?? process.env.GITHUB_TOKEN,
+  });
+  if (options.format === "markdown" || options.format === "md") {
+    for (const release of notes.releases) {
+      io.stdout.write(`- ${release.name}${release.url ? ` (${release.url})` : ""}\n`);
+    }
+    return 0;
+  }
+  io.stdout.write(`${JSON.stringify(notes, null, 2)}\n`);
+  return 0;
+};
+
 const suggestFixesCommand = (options, io) => {
   if (!options.report) {
     throw Object.assign(new Error("suggest-fixes requires --report"), { exitCode: 2 });
@@ -401,6 +435,7 @@ Usage:
   terraforetell module-diff --source app.terraform.io/acme/vpc/aws --from 2.9.0 --to 3.0.0
   terraforetell render-pr-comment --report report.json
   terraforetell github-comment --report report.json --repo owner/repo --pr 123
+  terraforetell release-notes --provider registry.terraform.io/hashicorp/aws --from 5.72.1 --to 6.0.0
   terraforetell suggest-fixes --report report.json --rulepack rules.yaml [--hcl-root DIR --out patch.diff]
   terraforetell apply-patch patch.diff
 

@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "<generated>",
+  "base_ref": "origin/main",
+  "head_ref": "HEAD",
+  "summary": {
+    "workspaces_analyzed": 1,
+    "candidates": 1,
+    "blocking_impacts": 1,
+    "critical": 1,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "info": 0
+  },
+  "candidates": [
+    {
+      "id": "cand-provider-aws",
+      "kind": "provider",
+      "name": "aws",
+      "source": "registry.terraform.io/hashicorp/aws",
+      "fromVersion": "5.72.1",
+      "toVersion": "6.0.0",
+      "semverJump": "major",
+      "detectedFrom": [],
+      "affectedWorkspaces": [
+        "prod"
+      ]
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "prod",
+      "path": "envs/prod",
+      "criticality": "critical",
+      "owners": [],
+      "inferred": false
+    }
+  ],
+  "impacts": [
+    {
+      "id": "impact-001",
+      "workspace_id": "prod",
+      "kind": "plan_replace",
+      "severity": "critical",
+      "confidence": "high",
+      "resource_address": "aws_db_instance.main",
+      "message": "aws_db_instance.main is planned for replacement."
+    }
+  ],
+  "suggested_patches": [],
+  "release_notes": [],
+  "limitations": []
+}
